@@ -1,12 +1,12 @@
-const CACHE_NAME = 'gestor-finanzas-v64';
+const CACHE_NAME = 'gestor-finanzas-v65';
 const URLS_TO_CACHE = [
   './',
-  './index.html?v=64',
-  './app.js?v=64',
-  './inversiones.js?v=64',
-  './viajes-ahorro.js?v=64',
-  './firebase-config.js?v=64',
-  './manifest.json?v=64',
+  './index.html?v=65',
+  './app.js?v=65',
+  './inversiones.js?v=65',
+  './viajes-ahorro.js?v=65',
+  './firebase-config.js?v=65',
+  './manifest.json?v=65',
   './icon-192.png',
   './icon-512.png'
 ];

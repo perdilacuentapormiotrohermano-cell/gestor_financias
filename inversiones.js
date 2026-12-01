@@ -65,7 +65,11 @@
     return (isFinite(yy) && isFinite(mm)) ? yy * 12 + mm : null;
   };
   const soldYear = (a) => { const i = soldIdx(a); return i == null ? null : Math.floor(i / 12); };
-  const heldIn = (a, m, y) => { const i = soldIdx(a); return i == null || (y * 12 + m) < i; };
+  // a.fuera: meses sueltos ('2026-07') en los que el activo no está (no se lista, no suma, no pide valor)
+  const heldIn = (a, m, y) => {
+    if ((a.fuera || []).indexOf(y + '-' + pad(m + 1)) >= 0) return false;
+    const i = soldIdx(a); return i == null || (y * 12 + m) < i;
+  };
   const monthVal = (a, m, y) => {
     if (!heldIn(a, m, y)) return null;
     const p = y + '-' + pad(m + 1);
@@ -861,6 +865,13 @@
       if (!n) { setName(a.nombre); return; }
       if (n !== a.nombre) writeAsset(a.id, { ...a, nombre: n });
     };
+    const fueraSet = a.fuera || [];
+    const toggleFuera = (m) => {
+      const k = year + '-' + pad(m + 1);
+      const next = fueraSet.indexOf(k) >= 0 ? fueraSet.filter((x) => x !== k) : fueraSet.concat([k]).sort();
+      const o = { ...a }; if (next.length) o.fuera = next; else delete o.fuera;
+      writeAsset(a.id, o);
+    };
     const delReading = (f) => writeAsset(a.id, { ...a, lecturas: (a.lecturas || []).filter((r) => r.f !== f) });
     const sell = () => {
       const old = { ...a };
@@ -912,6 +923,22 @@
             <p className={`text-xs mt-2 ${sub}`}>Para cambiar un valor, cerrá esta ventana y tocalo en el mes.</p>
           </div>
 
+          <div className={`${isDarkMode ? 'bg-slate-800' : 'bg-gray-50'} rounded-xl p-3 space-y-2`}>
+            <p className={`text-sm font-bold ${txt}`}>Meses en los que no está ({year})</p>
+            <p className={`text-xs ${sub}`}>Tocá los meses que querés quitar: en esos meses no aparece ni suma al total. Los demás meses no cambian. Volvé a tocarlo para recuperarlo.</p>
+            <div className="grid grid-cols-4 gap-2">
+              {MESC.map((n, i) => {
+                const off = fueraSet.indexOf(year + '-' + pad(i + 1)) >= 0;
+                return (
+                  <button key={i} onClick={() => toggleFuera(i)} aria-pressed={off}
+                    className={`py-2 rounded-lg text-xs font-bold border ${off ? 'bg-red-500/15 border-red-500/40 text-red-500 line-through' : (isDarkMode ? 'bg-slate-900 border-slate-700 text-slate-200' : 'bg-white border-gray-200 text-gray-700')}`}>
+                    {n.slice(0, 3)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {sLbl ? (
             <div className={`${isDarkMode ? 'bg-slate-800' : 'bg-gray-50'} rounded-xl p-3 space-y-2`}>
               <p className={`text-sm font-bold ${txt}`}>Vendido</p>
@@ -921,7 +948,7 @@
           ) : (
             <div className={`${isDarkMode ? 'bg-slate-800' : 'bg-gray-50'} rounded-xl p-3 space-y-3`}>
               <div>
-                <p className={`text-sm font-bold ${txt}`}>¿Lo vendiste o ya no lo tenés?</p>
+                <p className={`text-sm font-bold ${txt}`}>¿Lo vendiste? Quitarlo de ahí en adelante</p>
                 <p className={`text-xs mt-1 ${sub}`}>Desde el mes que elijas desaparece de la lista, deja de sumar al total y no aparece en los años siguientes. Los meses anteriores quedan como están. Si sacaste esa plata de tus inversiones, escribila en negativo en «Pusiste este mes», así la ganancia no sale como pérdida.</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -1217,6 +1244,14 @@
       if (!baseRef) return Promise.resolve();
       const obj = cleanObj(o); delete obj.id;
       return safe(baseRef.collection('activos').doc(id).set(obj));
+    };
+    const hideInMonth = (a, m, y) => {
+      const base = data.activos[a.id] || a;
+      const old = cleanObj(base);
+      const k = y + '-' + pad(m + 1);
+      const fuera = (base.fuera || []).filter((x) => x !== k).concat([k]).sort();
+      writeAsset(a.id, { ...base, fuera });
+      toastUndo(`«${base.nombre}» quitado de ${MES[m]} ${y}`, () => writeAsset(a.id, old));
     };
     const deleteAsset = (id) => (baseRef ? safe(baseRef.collection('activos').doc(id).delete()) : Promise.resolve());
     const writeAporte = (y, o) => (baseRef ? safe(baseRef.collection('aportes').doc(String(y)).set(cleanObj(o))) : Promise.resolve());
@@ -1539,9 +1574,13 @@
                             <span className={`text-sm font-semibold truncate block ${txt}`}>{a.nombre}</span>
                             {soldIdx(a) != null && <span className="text-[10px] font-bold text-orange-500">Vendido · {MES[soldIdx(a) % 12]} {Math.floor(soldIdx(a) / 12)}</span>}
                           </button>
-                          <ValueCell key={`${a.id}-${ym.y}-${ym.m}-${r ? r.v : 'x'}`} isDarkMode={isDarkMode}
-                            label={`${a.nombre}, ${MES[ym.m]}`} value={r ? r.v : null}
-                            onCommit={(raw) => commitValue(a.id, ym.m, raw)} />
+                          <div className="flex items-center gap-1 shrink-0">
+                            <ValueCell key={`${a.id}-${ym.y}-${ym.m}-${r ? r.v : 'x'}`} isDarkMode={isDarkMode}
+                              label={`${a.nombre}, ${MES[ym.m]}`} value={r ? r.v : null}
+                              onCommit={(raw) => commitValue(a.id, ym.m, raw)} />
+                            <button onClick={() => hideInMonth(a, ym.m, ym.y)} title={`Quitar de ${MES[ym.m]}`} aria-label={`Quitar ${a.nombre} de ${MES[ym.m]}`}
+                              className={`w-7 h-7 rounded-full text-lg leading-none ${sub} hover:text-red-500`}>×</button>
+                          </div>
                         </div>
                       );
                     })}

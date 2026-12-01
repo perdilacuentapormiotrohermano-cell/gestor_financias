@@ -1245,14 +1245,6 @@
       const obj = cleanObj(o); delete obj.id;
       return safe(baseRef.collection('activos').doc(id).set(obj));
     };
-    const hideInMonth = (a, m, y) => {
-      const base = data.activos[a.id] || a;
-      const old = cleanObj(base);
-      const k = y + '-' + pad(m + 1);
-      const fuera = (base.fuera || []).filter((x) => x !== k).concat([k]).sort();
-      writeAsset(a.id, { ...base, fuera });
-      toastUndo(`«${base.nombre}» quitado de ${MES[m]} ${y}`, () => writeAsset(a.id, old));
-    };
     const deleteAsset = (id) => (baseRef ? safe(baseRef.collection('activos').doc(id).delete()) : Promise.resolve());
     const writeAporte = (y, o) => (baseRef ? safe(baseRef.collection('aportes').doc(String(y)).set(cleanObj(o))) : Promise.resolve());
     const applyOps = (ops) => {
@@ -1574,13 +1566,9 @@
                             <span className={`text-sm font-semibold truncate block ${txt}`}>{a.nombre}</span>
                             {soldIdx(a) != null && <span className="text-[10px] font-bold text-orange-500">Vendido · {MES[soldIdx(a) % 12]} {Math.floor(soldIdx(a) / 12)}</span>}
                           </button>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <ValueCell key={`${a.id}-${ym.y}-${ym.m}-${r ? r.v : 'x'}`} isDarkMode={isDarkMode}
-                              label={`${a.nombre}, ${MES[ym.m]}`} value={r ? r.v : null}
-                              onCommit={(raw) => commitValue(a.id, ym.m, raw)} />
-                            <button onClick={() => hideInMonth(a, ym.m, ym.y)} title={`Quitar de ${MES[ym.m]}`} aria-label={`Quitar ${a.nombre} de ${MES[ym.m]}`}
-                              className={`w-7 h-7 rounded-full text-lg leading-none ${sub} hover:text-red-500`}>×</button>
-                          </div>
+                          <ValueCell key={`${a.id}-${ym.y}-${ym.m}-${r ? r.v : 'x'}`} isDarkMode={isDarkMode}
+                            label={`${a.nombre}, ${MES[ym.m]}`} value={r ? r.v : null}
+                            onCommit={(raw) => commitValue(a.id, ym.m, raw)} />
                         </div>
                       );
                     })}

@@ -843,8 +843,11 @@
   const AssetSheet = ({ isDarkMode, asset, year, years, onClose, writeAsset, deleteAsset, toastUndo, notify, btn, btn2 }) => {
     const a = asset;
     const [name, setName] = useState(a.nombre);
-    const [sellM, setSellM] = useState(year === new Date().getFullYear() ? new Date().getMonth() : 11);
-    const [sellY, setSellY] = useState(year);
+    // Mes sugerido para quitarlo: el siguiente a su último valor cargado (si no tiene valores, el mes actual)
+    const lastF = (a.lecturas || []).reduce((mx, r) => (r.f > mx ? r.f : mx), '');
+    const sugIdx = lastF ? (Number(lastF.slice(0, 4)) * 12 + Number(lastF.slice(5, 7))) : (new Date().getFullYear() * 12 + new Date().getMonth());
+    const [sellM, setSellM] = useState(sugIdx % 12);
+    const [sellY, setSellY] = useState(Math.floor(sugIdx / 12));
     const [sure, setSure] = useState(false);
     const txt = isDarkMode ? 'text-white' : 'text-gray-900';
     const sub = isDarkMode ? 'text-slate-400' : 'text-gray-500';
@@ -863,7 +866,7 @@
       const old = { ...a };
       writeAsset(a.id, { ...a, vendido: sellY + '-' + pad(sellM + 1) });
       onClose();
-      toastUndo(`«${a.nombre}» vendido desde ${MES[sellM]} ${sellY}`, () => writeAsset(a.id, old));
+      toastUndo(`«${a.nombre}» quitado desde ${MES[sellM]} ${sellY}`, () => writeAsset(a.id, old));
     };
     const unsell = () => {
       const old = { ...a };
@@ -912,14 +915,14 @@
           {sLbl ? (
             <div className={`${isDarkMode ? 'bg-slate-800' : 'bg-gray-50'} rounded-xl p-3 space-y-2`}>
               <p className={`text-sm font-bold ${txt}`}>Vendido</p>
-              <p className={`text-xs ${sub}`}>Desde {sLbl} ya no suma al total y no aparece en los años siguientes. Conservás todo su historial.</p>
+              <p className={`text-xs ${sub}`}>Desde {sLbl} desaparece de la lista, ya no suma al total y no aparece en los años siguientes. Conservás todo su historial.</p>
               <button onClick={unsell} className={btn2}>Volver a tenerlo</button>
             </div>
           ) : (
             <div className={`${isDarkMode ? 'bg-slate-800' : 'bg-gray-50'} rounded-xl p-3 space-y-3`}>
               <div>
-                <p className={`text-sm font-bold ${txt}`}>¿Lo vendiste?</p>
-                <p className={`text-xs mt-1 ${sub}`}>Desde el mes que elijas deja de sumar al total y no aparece en los años siguientes. Si sacaste esa plata de tus inversiones, escribila en negativo en «Pusiste este mes», así la ganancia no sale como pérdida.</p>
+                <p className={`text-sm font-bold ${txt}`}>¿Lo vendiste o ya no lo tenés?</p>
+                <p className={`text-xs mt-1 ${sub}`}>Desde el mes que elijas desaparece de la lista, deja de sumar al total y no aparece en los años siguientes. Los meses anteriores quedan como están. Si sacaste esa plata de tus inversiones, escribila en negativo en «Pusiste este mes», así la ganancia no sale como pérdida.</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <select value={sellM} onChange={(e) => setSellM(Number(e.target.value))} className={fieldCls(isDarkMode)}>
@@ -929,7 +932,7 @@
                   {years.map((y) => <option key={y} value={y}>{y}</option>)}
                 </select>
               </div>
-              <button onClick={sell} className={btn2}>Marcar como vendido</button>
+              <button onClick={sell} className={btn2}>Quitar desde este mes</button>
             </div>
           )}
 
@@ -1519,7 +1522,7 @@
               })()}
 
               {CATS.map((c) => {
-                const rows = model.list.filter((a) => a.categoria === c[0]);
+                const rows = model.list.filter((a) => a.categoria === c[0] && heldIn(a, ym.m, ym.y));
                 if (!rows.length) return null;
                 const subt = model.cats[c[0]][ym.m];
                 return (
